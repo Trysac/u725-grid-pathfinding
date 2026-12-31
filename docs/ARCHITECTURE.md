@@ -1,30 +1,24 @@
 # Architecture
 
-## Purpose
+`grid-pathfinding` is a small C++20 library in `trysac::grid_pathfinding`. The public API is one header, `include/trysac/grid_pathfinding/grid_pathfinding.hpp`; the implementation is `src/grid_pathfinding.cpp`.
 
-`grid-pathfinding` is a small, dependency-free C++20 library: A*, jump point search and flow fields on 2D grids with terrain costs, corner rules and shared tests for optimal paths
+## Model
 
-## Shape
+- `Grid` stores a blocked flag and a cost (1 to 255) per cell, a `Movement` and a `CornerRule`. `Grid::can_step` is the single definition of a legal move; every algorithm uses it, so they cannot disagree about corners.
+- A step costs 10 (straight) or 14 (diagonal) times the cost of the cell entered. All costs are `std::int64_t`, so results are identical on every system.
+- Dimensions are limited (16384 per side, 2^24 cells) and raise `GridError` with a stable `code()`.
 
-```text
-caller code --> include/trysac/grid_pathfinding/*.hpp (namespace trysac::grid_pathfinding)
-                    |
-                    +-- src/*.cpp: pure functions; no I/O, no global mutable state
-                    +-- anonymous-namespace helpers and private headers under src/ (optional)
-```
+## Algorithms
 
-- **Public API**: every declaration of the public headers under `include/`. Code in `src/` and in
-  anonymous namespaces may change without a major version.
-- **Errors**: invalid input throws a `std::invalid_argument` subclass of the library (such as
-  `BlankInputError`) documented with `@throws`. The library never prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept a `std::istream&`, a `std::span` or a small
-  interface instead of opening resources, and record the choice in an ADR.
+- `astar`: lazy-deletion binary heap, octile heuristic with the smallest cost 1 (Manhattan for `Movement::Four`). It is consistent, so a cell is final the first time it is expanded.
+- `jump_point_search`: requires one cost for all free cells. For `Movement::Eight` with `CornerRule::NoCutting` it jumps. A straight scan stops at the goal or where the cell behind-and-aside is blocked and the cell aside is free; a diagonal scan stops when a straight scan from the cell stops. With no corner cutting a diagonal move has no forced neighbours, and the straight moves are the only source of turns. Other configurations use A*. The result lists every cell, not only the jump points.
+- `FlowField`: one Dijkstra from all goals over reversed edges (the cost of a move depends only on the cell entered), storing the best direction per cell. Blocked or out-of-bounds goals are ignored.
+- `smooth`: greedy string pulling over Bresenham lines. A line replaces a segment only when every step is legal and the line costs no more than the segment, so smoothing never raises the cost.
 
-## Quality contract
+## Memory
 
-`scripts/check.cmake` is the single definition of the gates; `fabrica.json` tells the factory and
-CI how to run it. See [TESTING.md](TESTING.md).
+`SearchBuffers` holds the per-cell arrays and the open list. A search stamps cells with an epoch instead of clearing arrays. The `Path&` overloads reuse the capacity of the output, so a repeated search on a grid of the same size allocates nothing; the open list keeps its capacity between searches.
 
-## Decisions
+## Tests
 
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+The oracle `reference_cost` (tests/support.hpp) is a plain Dijkstra with its own corner logic. Property tests compare all algorithms with it on seeded random grids.

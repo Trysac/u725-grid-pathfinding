@@ -2,27 +2,25 @@
 
 ## Threat model
 
-`grid-pathfinding` is a pure library without I/O. The main risks are:
+`grid-pathfinding` is a pure library without I/O and without dependencies beyond the C++ standard library. It processes caller-supplied grids and points in memory.
 
-- **Supply chain**: a compromised dependency, vcpkg port or CI action. Mitigation: standard
-  library only, every vcpkg port pinned by `vcpkg.json`'s `builtin-baseline` and each direct
-  dependency by an exact override, OSV advisories over the upstream release of every installed
-  port and OSV-Scanner over the repository in the gates, Dependabot weekly updates, actions
-  pinned by commit SHA, minimal workflow permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Memory and injection bugs**: buffer overflows, format strings, command injection.
-  Mitigation: clang-tidy (bugprone, cert, clang-analyzer and cppcoreguidelines checks) and the
-  compiler with warnings as errors, and the factory's Semgrep rules
-  (`.semgrep/factory-rules.yml`, `nosemgrep` ignored): no `system`/`popen`, no unbounded
-  `strcpy`/`sprintf`, no non-literal format strings; fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and throw
-  explicit, documented exceptions; use `std::string`, `std::string_view` and bounds-checked
-  access instead of raw buffers.
+### Defended
+
+- Invalid grid dimensions (zero, negative, above 16384 per side or above 2^24 cells) throw `GridError` with code `invalid_dimensions`.
+- Cells outside the grid passed to `set_blocked`, `set_cost` or `cost` throw `GridError` with code `out_of_bounds`; `is_free` and `is_blocked` report outside cells as blocked.
+- Costs outside 1 to 255 throw `GridError` with code `invalid_cost`.
+- Illegal steps passed to `step_cost` throw `GridError` with code `illegal_step`.
+- A path whose consecutive cells cannot be walked is rejected by `smooth` with code `invalid_path`.
+- Storage access is bounds-checked (`at()`), so an index error cannot silently read or write other memory.
+- Searches with `SearchBuffers` do not allocate once the buffers match the grid size.
+
+### Not defended
+
+- Memory exhaustion: a grid of up to 2^24 cells allocates per-cell arrays for the search and the flow field, so a caller who passes very large grids can use a large amount of memory.
+- Running time: the library sets no limit on expansions or time; a search on a large open grid runs until it finds a path or exhausts the reachable cells.
+- Concurrency: `Grid` and `SearchBuffers` have no synchronisation. Concurrent mutation of a grid, or sharing one `SearchBuffers` between threads, is undefined for the caller to prevent.
+- Trust in inputs: the library does not validate the content of a `Path` beyond what `smooth` checks, and it does not authenticate the origin of grids.
 
 ## Publishing
 
-Releases are git tags; publishing to a vcpkg registry or ConanCenter needs a maintainer account
-and a reviewed port, which are never stored in the repository.
-
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+Releases are git tags. No registry credentials are stored in the repository.

@@ -9,4 +9,5 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Add the grid pathfinding library: `Grid` with terrain costs, corner rules, `astar`, `jump_point_search`, `FlowField`, `SearchBuffers`, `smooth` and `line_of_sight`, tested against a reference Dijkstra.
 - Initial project structure from the factory utility template.
