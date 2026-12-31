@@ -170,6 +170,7 @@ struct SearchAccess;
 /// @brief Memory of a search, reusable to avoid allocation in later searches on grids of the same size.
 ///
 /// The open list only grows, so a repeated search that needs no more room does not allocate.
+/// An instance is not safe to share between threads: use one per thread. A const Grid can be shared.
 class SearchBuffers {
  public:
   /// @brief Creates empty buffers.

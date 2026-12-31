@@ -47,7 +47,7 @@ For repeated searches use `SearchBuffers` with the `astar(grid, start, goal, buf
 - `jump_point_search`: same forms as `astar`; throws `GridError` with code `non_uniform_cost` (a `std::invalid_argument`) when free cells have different costs.
 - `FlowField::build(grid, goals)`: `cost`, `direction`, `reachable`, `path_from`; `FlowField::unreachable` marks cells with no route.
 - `smooth(path, grid)` and `line_of_sight(grid, from, to)`.
-- `SearchBuffers`: `reserve(grid)` and `cell_capacity()`.
+- `SearchBuffers`: `reserve(grid)` and `cell_capacity()`. Use one instance per thread; a `const Grid` can be shared.
 - Errors: `GridError` (a `std::invalid_argument`) with a stable `code()`: `invalid_dimensions`, `out_of_bounds`, `invalid_cost` (cost outside 1 to 255), `illegal_step`, `non_uniform_cost` and `invalid_path`.
 - A start or goal that is outside the grid or blocked gives no path (`std::nullopt`). Start equal to goal gives one cell and cost 0.
 
